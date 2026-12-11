@@ -3025,8 +3025,8 @@ internal fun ScreenshotGalleryHome() {
                         color = TextPrimary,
                         style = MaterialTheme.typography.headlineMedium,
                     )
-                    FloatingIconButton(Icons.Outlined.Search, "Search") {}
-                    FloatingIconButton(Icons.Outlined.Add, "New agent") {}
+                    FloatingIconButton(Icons.Outlined.Search, "Search", selected = false) {}
+                    FloatingIconButton(Icons.Outlined.Add, "New agent", selected = false) {}
                 }
                 WorkspaceTabs(WorkspaceMode.Agents) {}
                 Spacer(Modifier.height(10.dp))
