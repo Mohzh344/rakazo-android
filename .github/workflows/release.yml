@@ -1,0 +1,84 @@
+name: release-apk
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version label for the APK file name and release tag"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Signed release APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Install Android SDK 37
+        run: >-
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "platforms;android-37.0"
+          "build-tools;37.0.0"
+      - name: Build unsigned release APK
+        run: ./gradlew assembleRelease --stacktrace
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then echo "KEYSTORE_B64 secret is missing" >&2; exit 1; fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          test -s "$RUNNER_TEMP/release.keystore"
+      - name: Align and sign (arm64-v8a)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/37.0.0"
+          VERSION="${{ github.event.inputs.version_name }}"
+          OUT="rakazo-android-${VERSION}-arm64-v8a.apk"
+          SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$SRC"
+          "$BT/zipalign" -f -p 4 "$SRC" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign \
+            --ks "$RUNNER_TEMP/release.keystore" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out "$OUT" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs "$OUT"
+          "$BT/aapt2" dump badging "$OUT" | head -3 || true
+          echo "APK_NAME=$OUT" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: rakazo-android-arm64-v8a
+          path: rakazo-android-*-arm64-v8a.apk
+          if-no-files-found: error
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ github.event.inputs.version_name }}"
+          TAG="v${VERSION}-arm64"
+          gh release create "$TAG" "$APK_NAME" \
+            --title "Rakazo Android ${VERSION} (arm64-v8a)" \
+            --notes "Community Android client for Rakazo, built from luinbytes/rakazo-android at $(git rev-parse --short HEAD). Signed release APK, arm64-v8a." \
+            || gh release upload "$TAG" "$APK_NAME" --clobber
