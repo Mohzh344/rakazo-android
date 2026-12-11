@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
 import com.rakazo.app.ui.theme.Accent
 import com.rakazo.app.ui.theme.AccentSoft
+import com.rakazo.app.ui.theme.BubbleTailLeftShape
 import com.rakazo.app.ui.theme.BubbleTailShape
 import com.rakazo.app.ui.theme.CardShape
 import com.rakazo.app.ui.theme.ElevatedHigh
@@ -142,6 +143,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -619,11 +621,13 @@ private fun BotSectionRecord.toAgentSection() = AgentSection(id, name)
 
 @Composable
 private fun LoadingScreen() {
-    Box(
-        modifier = Modifier.fillMaxSize().background(Page).statusBarsPadding().navigationBarsPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        CircularProgressIndicator(color = FocusBlue, strokeWidth = 2.dp)
+    GradientBackdrop {
+        Box(
+            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = Accent, strokeWidth = 2.dp)
+        }
     }
 }
 
@@ -694,8 +698,9 @@ private fun FormScreen(
     subtitle: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    GradientBackdrop {
     Column(
-        modifier = Modifier.fillMaxSize().background(Page).statusBarsPadding().navigationBarsPadding()
+        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
             .padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
@@ -704,6 +709,7 @@ private fun FormScreen(
         Text(subtitle, color = TextMuted, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(28.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
     }
 }
 
@@ -1110,18 +1116,20 @@ private fun SettingsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Page).statusBarsPadding()) {
+    GradientBackdrop {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
-            Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = TextSecondary)
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Text("Settings", style = MaterialTheme.typography.headlineMedium)
         }
-        HorizontalDivider(color = Border)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
@@ -1276,23 +1284,33 @@ private fun SettingsScreen(
             }
         }
     }
+    }
 }
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = SurfaceColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .softShadow(elevation = 12.dp, shape = CardShape)
+            .clip(CardShape),
+        shape = CardShape,
+        color = Elevated.copy(alpha = 0.9f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
     ) {
         Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+            Text(
+                title.uppercase(),
+                color = TextMuted,
+                style = MaterialTheme.typography.labelMedium,
+                letterSpacing = 1.2.sp,
+            )
             content()
         }
+    }
     }
 }
 
@@ -1653,10 +1671,15 @@ private fun AgentRow(
             OrganicAvatar(agent.id, agent.color, size = 54.dp, working = agent.status in ACTIVE_RUN_STATUSES)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(agent.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    agent.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    agent.summary,
+                    agent.summary.let(stripToolMarkup).ifBlank { "No messages yet" },
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
@@ -1674,10 +1697,14 @@ private fun AgentRow(
                 Spacer(Modifier.width(18.dp))
             }
             if (agent.status.isNotBlank() && agent.status != "idle") {
+                Spacer(Modifier.width(10.dp))
                 Text(
                     activityStatusLabel(agent.status),
                     color = activityStatusColor(agent.status),
                     style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 86.dp),
                 )
             } else {
                 Icon(Icons.Outlined.ChevronRight, null, tint = TextMuted)
@@ -2001,7 +2028,19 @@ internal fun relativeActivityTime(value: String, now: Instant = Instant.now()): 
 @Composable
 private fun EmptyState(message: String) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(message, color = TextMuted, style = MaterialTheme.typography.bodyLarge)
+        Surface(
+            shape = CardShape,
+            color = Elevated.copy(alpha = 0.8f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+        ) {
+            Text(
+                message,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                color = TextMuted,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -2279,6 +2318,118 @@ private fun ThreadError(message: String) {
     }
 }
 
+// ---------------------------------------------------------------- tool markup
+private val ATEM_INVOKE = Regex(
+    "<atem:invoke\\s+name=\"([^\"]*)\"\\s*>(.*?)</atem:invoke>",
+    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+)
+private val ATEM_PARAM = Regex(
+    "<atem:parameter\\s+name=\"([^\"]*)\"\\s*>(.*?)</atem:parameter>",
+    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+)
+private val ATEM_TAG = Regex("</?atem:[^>]*>", RegexOption.IGNORE_CASE)
+
+internal data class ToolCall(val name: String, val arguments: List<Pair<String, String>>)
+
+internal fun parseToolCalls(text: String): List<ToolCall> =
+    ATEM_INVOKE.findAll(text).map { match ->
+        ToolCall(
+            name = match.groupValues[1].ifBlank { "tool" },
+            arguments = ATEM_PARAM.findAll(match.groupValues[2])
+                .map { it.groupValues[1] to it.groupValues[2].trim() }
+                .toList(),
+        )
+    }.toList()
+
+/** Removes tool markup so raw tags never reach the screen, keeping any prose around it. */
+internal fun stripToolMarkup(text: String): String =
+    ATEM_TAG.replace(ATEM_INVOKE.replace(text, " "), " ")
+        .replace(Regex("[ \\t]{2,}"), " ")
+        .trim()
+
+@Composable
+private fun ToolCallCard(calls: List<ToolCall>) {
+    if (calls.isEmpty()) return
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val summary = if (calls.size == 1) {
+        calls.first().name
+    } else {
+        "${calls.size} tools · ${calls.joinToString(", ") { it.name }.take(40)}"
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(end = 24.dp)
+            .softShadow(elevation = 8.dp, shape = CardShape)
+            .clip(CardShape),
+        shape = CardShape,
+        color = Elevated.copy(alpha = 0.85f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .heightIn(min = 44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Outlined.Build, null, tint = AccentSoft, modifier = Modifier.size(16.dp))
+                Text(
+                    summary,
+                    modifier = Modifier.weight(1f),
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = if (expanded) "Hide tool call" else "Show tool call",
+                    tint = TextMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    calls.forEach { call ->
+                        Text(call.name, color = AccentSoft, style = MaterialTheme.typography.labelLarge)
+                        call.arguments.forEach { (key, value) ->
+                            Column(Modifier.fillMaxWidth().padding(start = 4.dp)) {
+                                Text(key, color = TextMuted, style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    value,
+                                    color = TextPrimary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The bubble for anything the agent sends: a glass card with depth, never bare text. */
+@Composable
+private fun BotBubble(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(end = 24.dp)
+            .softShadow(elevation = 10.dp, shape = BubbleTailLeftShape)
+            .clip(BubbleTailLeftShape),
+        shape = BubbleTailLeftShape,
+        color = Elevated.copy(alpha = 0.9f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 15.dp)) { content() }
+    }
+}
+
 @Composable
 private fun ThreadMessage(
     message: ThreadMessageRecord,
@@ -2353,18 +2504,16 @@ private fun ThreadMessageBlock(
         )
         block.kind == "progress" && (block.toolNames.isNotEmpty() || block.text.startsWith("Using ", ignoreCase = true)) ->
             ExpandableToolCard(block)
-        block.kind == "progress" -> if (block.text.isNotBlank()) MarkdownText(block.text)
+        block.kind == "progress" -> BotMessageBody(block.text)
         block.kind == "subagent" || block.kind == "child_bot" -> SemanticCard(title = block.label) {
             block.status?.let { StatusLabel(it) }
             block.detail?.let { Text(it, color = TextMuted, style = MaterialTheme.typography.bodyMedium) }
             if (block.text.isNotBlank()) MarkdownText(block.text)
         }
-        block.label == null -> if (block.text.isNotBlank()) {
-            MarkdownText(block.text)
-        }
+        block.label == null -> BotMessageBody(block.text)
         block.kind == "steps" -> ExpandableToolCard(block)
         else -> SemanticCard(title = block.label) {
-            if (block.text.isNotBlank()) MarkdownText(block.text)
+            if (block.text.isNotBlank()) MarkdownText(stripToolMarkup(block.text))
             block.detail?.let { detail ->
                 Text(detail, color = TextMuted, style = MaterialTheme.typography.bodyMedium)
             }
@@ -2382,6 +2531,20 @@ private fun ThreadMessageBlock(
                 InlineAnswer(secret = block.secret, onAnswer = onAnswer)
             }
         }
+    }
+}
+
+@Composable
+private fun BotMessageBody(text: String) {
+    val calls = remember(text) { parseToolCalls(text) }
+    val prose = remember(text) { stripToolMarkup(text) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (prose.isNotBlank()) {
+            BotBubble {
+                MarkdownText(prose, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        ToolCallCard(calls)
     }
 }
 

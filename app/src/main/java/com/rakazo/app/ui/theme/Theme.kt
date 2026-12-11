@@ -148,6 +148,7 @@ val PillShape = RoundedCornerShape(percent = 50)
 val FieldShape = RoundedCornerShape(22.dp)
 val BubbleShape = RoundedCornerShape(24.dp)
 val BubbleTailShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 24.dp, bottomEnd = 8.dp)
+val BubbleTailLeftShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 24.dp)
 
 private val RakazoShapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
