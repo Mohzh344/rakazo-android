@@ -36,6 +36,7 @@ import com.rakazo.app.ui.theme.CardShape
 import com.rakazo.app.ui.theme.ElevatedHigh
 import com.rakazo.app.ui.theme.FieldShape
 import com.rakazo.app.ui.theme.GradientBackdrop
+import com.rakazo.app.ui.theme.SheetShape
 import com.rakazo.app.ui.theme.PillShape
 import com.rakazo.app.ui.theme.eased
 import com.rakazo.app.ui.theme.glassSurface
@@ -1324,7 +1325,7 @@ private fun WorkspaceTabs(mode: WorkspaceMode, onModeChange: (WorkspaceMode) -> 
         Row(
             modifier = Modifier
                 .clip(PillShape)
-                .background(Surface.copy(alpha = 0.7f))
+                .background(SurfaceColor.copy(alpha = 0.7f))
                 .padding(4.dp),
         ) {
             WorkspaceMode.entries.forEach { item ->
