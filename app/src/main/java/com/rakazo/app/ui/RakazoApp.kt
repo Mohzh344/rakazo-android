@@ -83,6 +83,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.CreateNewFolder
@@ -1311,7 +1312,6 @@ private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> U
             content()
         }
     }
-    }
 }
 
 @Composable
@@ -1679,7 +1679,7 @@ private fun AgentRow(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    agent.summary.let(stripToolMarkup).ifBlank { "No messages yet" },
+                    stripToolMarkup(agent.summary).ifBlank { "No messages yet" },
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
