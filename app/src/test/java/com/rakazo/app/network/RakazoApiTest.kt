@@ -17,9 +17,18 @@ class RakazoApiTest {
                 """{"json":[{"id":"maya","name":"Maya","preview":"Ready","title":"Chief","color":"#45D8BB","pinned":true,"status":"running","sectionId":"priority","unread":true}]}""",
             ),
         )
-        assertThrows(IOException::class.java) {
-            parseAgents("""{"json":[{"id":"bad","name":"Bad","color":"blue"}]}""")
-        }
+        // A server colour carries an avatar shape after "::"; the hex half is the colour.
+        assertEquals(
+            listOf(AgentRecord("maya", "Maya", "", "#A97EFE", false, "", null, false)),
+            parseAgents(
+                """{"json":[{"id":"maya","name":"Maya","preview":"","color":"#A97EFE::shape_7","pinned":false,"status":"","sectionId":null,"unread":false}]}""",
+            ),
+        )
+        // An unrecognised colour falls back instead of taking the whole list down.
+        assertEquals(
+            "#8B8B8B",
+            parseAgents("""{"json":[{"id":"bad","name":"Bad","color":"blue","unread":false}]}""").single().color,
+        )
         assertThrows(IOException::class.java) {
             parseAgents(
                 """{"json":[{"id":"bad","name":"Bad","color":"#45D8BB","sectionId":12}]}""",

@@ -450,12 +450,13 @@ private fun parseAgentResponse(body: String): AgentRecord = try {
 }
 
 private fun parseAgent(value: JSONObject): AgentRecord {
-    val color = value.requiredString("color")
-    if (!HEX_COLOR.matches(color)) throw IOException("Invalid agent color")
+    // The server sends "<hex>::<avatar shape>"; only the hex half is a colour, and an
+    // unknown shape must not cost the whole list.
+    val color = agentColor(value.optString("color"))
     val sectionId = when {
         !value.has("sectionId") || value.isNull("sectionId") -> null
         value.opt("sectionId") is String -> value.requiredString("sectionId")
-        else -> throw IOException("Invalid agent response")
+        else -> throw IOException("Invalid agent response (sectionId: ${value.opt("sectionId")})")
     }
     return AgentRecord(
         id = value.requiredString("id"),
@@ -465,7 +466,8 @@ private fun parseAgent(value: JSONObject): AgentRecord {
         pinned = value.optBoolean("pinned"),
         status = value.optString("status"),
         sectionId = sectionId,
-        unread = value.opt("unread") as? Boolean ?: throw IOException("Invalid agent response"),
+        unread = value.opt("unread") as? Boolean
+            ?: throw IOException("Invalid agent response (unread: ${value.opt("unread")})"),
     )
 }
 
@@ -628,7 +630,8 @@ private fun JSONArray.requiredObject(index: Int): JSONObject =
     optJSONObject(index) ?: throw IOException("Invalid thread response")
 
 private fun JSONObject.requiredString(name: String): String =
-    optString(name).takeIf { it.isNotBlank() } ?: throw IOException("Invalid server response")
+    optString(name).takeIf { it.isNotBlank() }
+        ?: throw IOException("Invalid server response (missing $name)")
 
 private fun JSONObject.requiredInt(name: String): Int =
     if (has(name) && opt(name) is Number) getInt(name) else throw IOException("Invalid server response")
@@ -664,6 +667,14 @@ private data class Response(
 )
 
 private val HEX_COLOR = Regex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
+
+/** The hex half of a server colour, or a neutral default when the value is not a colour. */
+private fun agentColor(raw: String): String {
+    val hex = raw.substringBefore("::").trim()
+    return if (HEX_COLOR.matches(hex)) hex else DEFAULT_AGENT_COLOR
+}
+
+private const val DEFAULT_AGENT_COLOR = "#8B8B8B"
 private val MESSAGE_ROLES = setOf("user", "bot", "system")
 private val RUN_STATUSES = setOf(
     "queued",
