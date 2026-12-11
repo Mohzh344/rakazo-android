@@ -67,12 +67,3 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-// Screenshot rendering is opt-in so the normal app and release builds never depend on it:
-//   ./gradlew :app:recordPaparazziDebug -Ppaparazzi
-if (providers.gradleProperty("paparazzi").isPresent) {
-    apply(plugin = "app.cash.paparazzi")
-    android.sourceSets.getByName("test").java.srcDir("src/testScreenshots/java")
-    tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-        reports.html.required = false
-    }
-}
