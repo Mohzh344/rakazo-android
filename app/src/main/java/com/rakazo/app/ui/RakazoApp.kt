@@ -21,6 +21,27 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color as ComposeColor
+import com.rakazo.app.ui.theme.Accent
+import com.rakazo.app.ui.theme.AccentSoft
+import com.rakazo.app.ui.theme.BubbleTailShape
+import com.rakazo.app.ui.theme.CardShape
+import com.rakazo.app.ui.theme.ElevatedHigh
+import com.rakazo.app.ui.theme.FieldShape
+import com.rakazo.app.ui.theme.GradientBackdrop
+import com.rakazo.app.ui.theme.PillShape
+import com.rakazo.app.ui.theme.eased
+import com.rakazo.app.ui.theme.glassSurface
+import com.rakazo.app.ui.theme.pressScale
+import com.rakazo.app.ui.theme.softShadow
+import com.rakazo.app.ui.theme.springy
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -107,7 +128,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -868,10 +888,10 @@ internal fun WorkspaceScreen(
         }
     }
 
+    GradientBackdrop {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Page)
             .statusBarsPadding(),
     ) {
         WorkspaceAppBar(
@@ -886,8 +906,9 @@ internal fun WorkspaceScreen(
             onNewAgent = { creatingAgent = true },
             onOpenSettings = onOpenSettings,
         )
+        Spacer(Modifier.height(4.dp))
         WorkspaceTabs(mode = mode, onModeChange = { mode = it })
-        HorizontalDivider(color = Border)
+        Spacer(Modifier.height(8.dp))
         AnimatedVisibility(visible = searching) {
             SearchField(query = query, onQueryChange = { query = it })
         }
@@ -919,6 +940,7 @@ internal fun WorkspaceScreen(
             }
         }
     }
+    }
     if (creatingAgent && onCreateAgent != null) {
         NewAgentSheet(
             onDismiss = { creatingAgent = false },
@@ -940,34 +962,77 @@ private fun WorkspaceAppBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Rakazo", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.weight(1f))
-        AppBarIcon(Icons.Outlined.NotificationsNone, "Activity", activitySelected, onActivity)
-        AppBarIcon(Icons.Outlined.Search, "Search", searchSelected, onSearch)
-        AppBarIcon(Icons.Outlined.Add, "New agent", false, onNewAgent)
-        Surface(
-            modifier = Modifier.size(48.dp)
-                .semantics { contentDescription = "Settings" }
-                .clickable(enabled = onOpenSettings != null) { onOpenSettings?.invoke() },
-            shape = CircleShape,
-            color = Elevated,
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Rakazo",
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Text(
+                "Your team of agents",
+                color = TextMuted,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+        val (_, barModifier) = glassSurface(shape = PillShape, elevation = 14.dp)
+        Row(
+            modifier = barModifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Person, null, tint = TextSecondary)
+            FloatingIconButton(Icons.Outlined.NotificationsNone, "Activity", activitySelected, onActivity)
+            FloatingIconButton(Icons.Outlined.Search, "Search", searchSelected, onSearch)
+            FloatingIconButton(Icons.Outlined.Add, "New agent", false, onNewAgent)
+            val avatarInteraction = remember { MutableInteractionSource() }
+            Surface(
+                modifier = Modifier
+                    .padding(start = 2.dp)
+                    .size(40.dp)
+                    .pressScale(avatarInteraction)
+                    .semantics { contentDescription = "Settings" }
+                    .clickable(
+                        interactionSource = avatarInteraction,
+                        indication = null,
+                        enabled = onOpenSettings != null,
+                    ) { onOpenSettings?.invoke() },
+                shape = CircleShape,
+                color = ElevatedHigh,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Person, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AppBarIcon(icon: ImageVector, description: String, selected: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-        Icon(icon, description, tint = if (selected) FocusBlue else TextSecondary)
+private fun FloatingIconButton(icon: ImageVector, description: String, selected: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 2.dp)
+            .size(40.dp)
+            .pressScale(interaction)
+            .clip(CircleShape)
+            .background(if (selected) Accent.copy(alpha = 0.18f) else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Thin strokes, not heavy glyphs.
+        Icon(
+            icon,
+            description,
+            tint = if (selected) AccentSoft else TextSecondary,
+            modifier = Modifier.size(20.dp),
+        )
     }
+}
+
+@Composable
+private fun AppBarIcon(icon: ImageVector, description: String, selected: Boolean, onClick: () -> Unit) {
+    FloatingIconButton(icon, description, selected, onClick)
 }
 
 @Composable
@@ -1252,27 +1317,34 @@ private fun SettingsSwitch(
 
 @Composable
 private fun WorkspaceTabs(mode: WorkspaceMode, onModeChange: (WorkspaceMode) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        WorkspaceMode.entries.forEach { item ->
-            val selected = mode == item
-            Column(
-                modifier = Modifier
-                    .clickable { onModeChange(item) }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = item.name,
-                    color = if (selected) TextPrimary else TextMuted,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                )
-                Spacer(Modifier.height(9.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(PillShape)
+                .background(Surface.copy(alpha = 0.7f))
+                .padding(4.dp),
+        ) {
+            WorkspaceMode.entries.forEach { item ->
+                val selected = mode == item
+                val interaction = remember { MutableInteractionSource() }
                 Box(
-                    Modifier
-                        .height(2.dp)
-                        .width(72.dp)
-                        .background(if (selected) FocusBlue else Color.Transparent),
-                )
+                    modifier = Modifier
+                        .pressScale(interaction, pressedScale = 0.95f)
+                        .clip(PillShape)
+                        .background(if (selected) ElevatedHigh else Color.Transparent)
+                        .clickable(interactionSource = interaction, indication = null) { onModeChange(item) }
+                        .padding(horizontal = 18.dp, vertical = 9.dp),
+                ) {
+                    Text(
+                        text = item.name,
+                        color = if (selected) TextPrimary else TextMuted,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    )
+                }
             }
         }
     }
@@ -1293,11 +1365,13 @@ private fun AgentList(
         if (pinned.isNotEmpty()) {
             item { SectionLabel("Pinned") }
             items(pinned, key = { it.id }) { agent ->
-                AgentRow(
-                    agent = agent,
-                    onClick = { onOpenAgent(agent) },
-                    onOptions = { onOrganizeAgent(agent) },
-                )
+                Box(Modifier.animateItem()) {
+                    AgentRow(
+                        agent = agent,
+                        onClick = { onOpenAgent(agent) },
+                        onOptions = { onOrganizeAgent(agent) },
+                    )
+                }
             }
         }
         sections.forEach { section ->
@@ -1305,11 +1379,13 @@ private fun AgentList(
             if (sectionAgents.isNotEmpty()) {
                 item(key = "section-${section.id}") { SectionLabel(section.name) }
                 items(sectionAgents, key = { it.id }) { agent ->
-                    AgentRow(
-                        agent = agent,
-                        onClick = { onOpenAgent(agent) },
-                        onOptions = { onOrganizeAgent(agent) },
-                    )
+                    Box(Modifier.animateItem()) {
+                        AgentRow(
+                            agent = agent,
+                            onClick = { onOpenAgent(agent) },
+                            onOptions = { onOrganizeAgent(agent) },
+                        )
+                    }
                 }
             }
         }
@@ -1320,11 +1396,13 @@ private fun AgentList(
                 item { SectionLabel("Unassigned") }
             }
             items(unassigned, key = { it.id }) { agent ->
-                AgentRow(
-                    agent = agent,
-                    onClick = { onOpenAgent(agent) },
-                    onOptions = { onOrganizeAgent(agent) },
-                )
+                Box(Modifier.animateItem()) {
+                    AgentRow(
+                        agent = agent,
+                        onClick = { onOpenAgent(agent) },
+                        onOptions = { onOrganizeAgent(agent) },
+                    )
+                }
             }
         }
         if (agents.isEmpty()) item { EmptyState("No agents yet") }
@@ -1336,10 +1414,14 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = SurfaceColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .softShadow(elevation = 12.dp, shape = PillShape)
+            .clip(PillShape),
+        shape = PillShape,
+        color = Elevated.copy(alpha = 0.9f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
     ) {
         Row(
             modifier = Modifier.height(56.dp).padding(horizontal = 16.dp),
@@ -1419,12 +1501,22 @@ private fun NewAgentSheet(
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Elevated) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Elevated,
+        contentColor = TextPrimary,
+        shape = SheetShape,
+        scrimColor = Color.Black.copy(alpha = 0.55f),
+        dragHandle = { SheetHandle() },
+    ) {
         Column(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("New agent", style = MaterialTheme.typography.titleLarge)
+            Text("New agent", style = MaterialTheme.typography.headlineSmall)
             LabeledInput("Name", "Name this agent", name, 80) { name = it }
             LabeledInput("Title", "Describe what this agent does", title, 500) { title = it }
             LabeledInput("Description", "What this agent is for", description, 4_000, singleLine = false) {
@@ -1523,18 +1615,30 @@ private fun AgentRow(
         state = dismissState,
         backgroundContent = {
             Box(
-                modifier = Modifier.fillMaxSize().background(Elevated).padding(horizontal = 20.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(CardShape)
+                    .background(ElevatedHigh)
+                    .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Text("Options", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
             }
         },
     ) {
+        val interaction = remember { MutableInteractionSource() }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Page)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .pressScale(interaction, pressedScale = 0.98f)
+                .softShadow(elevation = 12.dp, shape = CardShape)
+                .clip(CardShape)
+                .background(Elevated.copy(alpha = 0.92f))
                 .combinedClickable(
+                    interactionSource = interaction,
+                    indication = null,
                     onClick = onClick,
                     onLongClickLabel = "Chat options",
                     onLongClick = {
@@ -1542,7 +1646,7 @@ private fun AgentRow(
                         onOptions()
                     },
                 )
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OrganicAvatar(agent.id, agent.color, size = 54.dp, working = agent.status in ACTIVE_RUN_STATUSES)
@@ -1579,7 +1683,6 @@ private fun AgentRow(
             }
         }
     }
-    HorizontalDivider(modifier = Modifier.padding(start = 90.dp), color = Border)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1623,9 +1726,15 @@ private fun AgentOrganizeSheet(
         onDismissRequest = onDismiss,
         containerColor = Elevated,
         contentColor = TextPrimary,
+        shape = SheetShape,
+        scrimColor = Color.Black.copy(alpha = 0.55f),
+        dragHandle = { SheetHandle() },
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
             Text(
                 agent.name,
@@ -2410,11 +2519,11 @@ private fun ThreadScreen(
 ) {
     val sentMessages = remember { mutableStateListOf<String>() }
     var draft by rememberSaveable { mutableStateOf("") }
+    GradientBackdrop {
     Column(
-        modifier = Modifier.fillMaxSize().background(Page).statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
     ) {
         AgentTopBar(agent = agent, demoContent = demoContent, onBack = onBack, onOpenComputer = onOpenComputer)
-        HorizontalDivider(color = Border)
         if (demoContent) {
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -2470,6 +2579,7 @@ private fun ThreadScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -2480,12 +2590,17 @@ private fun AgentTopBar(
     onBack: () -> Unit,
     onOpenComputer: (() -> Unit)?,
 ) {
+    val (_, barModifier) = glassSurface(shape = CardShape, elevation = 16.dp)
     Row(
-        modifier = Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .then(barModifier)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = TextSecondary)
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = TextSecondary, modifier = Modifier.size(22.dp))
         }
         OrganicAvatar(agent.id, agent.color, size = 44.dp, working = demoContent)
         Spacer(Modifier.width(12.dp))
@@ -2510,15 +2625,21 @@ private fun AgentTopBar(
 @Composable
 private fun UserBubble(text: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Surface(
-            modifier = Modifier.widthIn(max = 310.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = Cream,
+        Box(
+            modifier = Modifier
+                .widthIn(max = 312.dp)
+                .softShadow(elevation = 14.dp, shape = BubbleTailShape, ambient = Accent.copy(alpha = 0.28f), spot = Color.Black.copy(alpha = 0.5f))
+                .clip(BubbleTailShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Accent, Accent.copy(alpha = 0.86f)),
+                    ),
+                )
+                .padding(horizontal = 18.dp, vertical = 13.dp),
         ) {
             Text(
                 text,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                color = CreamText,
+                color = Color.White,
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
@@ -2541,12 +2662,16 @@ private fun SemanticCard(
     content: @Composable () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(start = 32.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = SurfaceColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, BorderStrong),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 24.dp)
+            .softShadow(elevation = 10.dp, shape = CardShape)
+            .clip(CardShape),
+        shape = CardShape,
+        color = Elevated.copy(alpha = 0.9f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (checked) {
@@ -2575,50 +2700,76 @@ private fun Composer(
         animationSpec = tween(180),
         label = "Send availability",
     )
+    val (_, floatModifier) = glassSurface(shape = RoundedCornerShape(30.dp), elevation = 24.dp)
     Row(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .then(floatModifier)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showSecondaryActions) {
             CircleIconButton(Icons.Outlined.Add, "Attach") {}
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
         }
-        Surface(
-            modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(28.dp),
-            color = SurfaceColor,
-            border = androidx.compose.foundation.BorderStroke(1.dp, BorderStrong),
+        Row(
+            modifier = Modifier.weight(1f).height(46.dp).padding(start = 12.dp, end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.height(54.dp).padding(start = 18.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    enabled = enabled,
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
-                    decorationBox = { field ->
-                        if (value.isEmpty()) Text(placeholder, color = TextMuted)
-                        field()
-                    },
-                )
-                if (showSecondaryActions) {
-                    IconButton(onClick = {}) { Icon(Icons.Outlined.MicNone, "Voice message", tint = TextMuted) }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
+                maxLines = 4,
+                decorationBox = { field ->
+                    if (value.isEmpty()) Text(placeholder, color = TextMuted, style = MaterialTheme.typography.bodyLarge)
+                    field()
+                },
+            )
+            if (showSecondaryActions) {
+                IconButton(onClick = {}) {
+                    Icon(Icons.Outlined.MicNone, "Voice message", tint = TextMuted, modifier = Modifier.size(20.dp))
                 }
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Surface(
-            modifier = Modifier.size(54.dp).clickable(enabled = enabled && value.isNotBlank(), onClick = onSend),
-            shape = CircleShape,
-            color = Cream.copy(alpha = sendAlpha),
+        Spacer(Modifier.width(6.dp))
+        val sendInteraction = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .pressScale(sendInteraction, pressedScale = 0.92f)
+                .softShadow(
+                    elevation = if (enabled && value.isNotBlank()) 16.dp else 0.dp,
+                    shape = CircleShape,
+                    ambient = Accent.copy(alpha = 0.4f),
+                    spot = Accent.copy(alpha = 0.4f),
+                )
+                .clip(CircleShape)
+                .background(
+                    if (enabled && value.isNotBlank()) {
+                        Brush.verticalGradient(listOf(Accent, Accent.copy(alpha = 0.82f)))
+                    } else {
+                        Brush.verticalGradient(listOf(ElevatedHigh, ElevatedHigh))
+                    },
+                )
+                .clickable(
+                    interactionSource = sendInteraction,
+                    indication = null,
+                    enabled = enabled && value.isNotBlank(),
+                    onClick = onSend,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.ArrowUpward, "Send", tint = CreamText)
-            }
+            Icon(
+                Icons.Outlined.ArrowUpward,
+                "Send",
+                tint = Color.White.copy(alpha = if (enabled && value.isNotBlank()) 1f else 0.45f),
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -2626,13 +2777,13 @@ private fun Composer(
 @Composable
 private fun CircleIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier.size(48.dp).clickable(onClick = onClick),
+        modifier = Modifier.size(40.dp).clickable(onClick = onClick),
         shape = CircleShape,
-        color = Color.Transparent,
-        border = androidx.compose.foundation.BorderStroke(1.dp, BorderStrong),
+        color = Elevated.copy(alpha = 0.8f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, description, tint = TextSecondary)
+            Icon(icon, description, tint = TextSecondary, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -2832,4 +2983,22 @@ private fun RemoteScreenPreview(modifier: Modifier = Modifier) {
 @Composable
 private fun RakazoPreview() {
     RakazoTheme { DemoRakazoApp() }
+}
+
+@Composable
+private fun SheetHandle() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(44.dp)
+                .height(5.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.18f)),
+        )
+    }
 }
