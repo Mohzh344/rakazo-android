@@ -19,20 +19,33 @@ interface SessionStore {
 class SessionStorageException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 class SessionManager(private val store: SessionStore) {
+    /**
+     * The token for this run, kept in memory so a fresh sign-in is usable even when the
+     * encrypted store cannot round-trip it (keystore unavailable, locked or rebuilt).
+     * The store is only the source on a cold start.
+     */
+    private var sessionToken: String? = null
+
     val endpoint get() = store.endpoint
-    val token get() = store.token
+    val token get() = sessionToken ?: store.token
 
     fun useEndpoint(value: String) {
-        if (value != store.endpoint) store.token = ""
+        if (value != store.endpoint) {
+            sessionToken = null
+            runCatching { store.token = "" }
+        }
         store.endpoint = value
     }
 
     fun signedIn(value: String) {
-        store.token = value
+        sessionToken = value
+        // A store that refuses the token must not end the session that just started.
+        runCatching { store.token = value }
     }
 
     fun signedOut() {
-        store.token = ""
+        sessionToken = null
+        runCatching { store.token = "" }
     }
 }
 

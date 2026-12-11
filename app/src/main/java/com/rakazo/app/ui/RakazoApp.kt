@@ -251,10 +251,12 @@ fun RakazoApp(openBotId: String? = null, onOpenBotConsumed: () -> Unit = {}) {
                     session.signedOut()
                     RuntimeState.Expired
                 } else {
-                    RuntimeState.Offline(error.message ?: "Could not load agents")
+                    RuntimeState.Offline(error.message ?: "Could not load agents (${error.javaClass.simpleName})")
                 }
             } catch (error: IOException) {
-                RuntimeState.Offline("Could not reach the server")
+                RuntimeState.Offline("Could not reach the server (${error.javaClass.simpleName}: ${error.message})")
+            } catch (error: RuntimeException) {
+                RuntimeState.Offline("Could not start the session (${error.javaClass.simpleName}: ${error.message})")
             }
         }
     }
